@@ -13,6 +13,12 @@
   <a href="https://www.npmjs.com/package/opencode-ai"><img alt="npm" src="https://img.shields.io/npm/v/opencode-ai?style=flat-square" /></a>
   <a href="https://github.com/anomalyco/opencode/actions/workflows/publish.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/anomalyco/opencode/publish.yml?style=flat-square&branch=dev" /></a>
 </p>
+<p align="center">
+  <a href="https://github.com/Vincent-LSA/opencode/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Vincent-LSA/opencode?style=flat-square&label=release" /></a>
+  <a href="https://github.com/Vincent-LSA/opencode/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Vincent-LSA/opencode/total?style=flat-square" /></a>
+  <img alt="Platforms" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-blue?style=flat-square" />
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/Vincent-LSA/opencode?style=flat-square" /></a>
+</p>
 
 <p align="center">
   <a href="README.md">English</a> |
@@ -44,6 +50,24 @@
 ---
 
 ### Installation
+
+Install this fork's latest release with one command — it auto-detects your OS and architecture.
+
+**macOS / Linux**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Vincent-LSA/opencode/dev/install.sh | bash
+```
+
+**Windows** (PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/Vincent-LSA/opencode/dev/install.ps1 | iex
+```
+
+See [INSTALL.md](INSTALL.md) for installing a specific version, custom locations, and building from source.
+
+#### Other methods (upstream opencode)
 
 ```bash
 # YOLO
