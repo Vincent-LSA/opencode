@@ -27,6 +27,9 @@ const PROVIDER_PRIORITY: Record<string, number> = {
 
 const CUSTOM_PROVIDER_OPTION_VALUE = "__opencode_custom_provider__"
 const CUSTOM_PROVIDER_ID = /^[a-z0-9][a-z0-9-_]*$/
+// A custom provider needs an npm adapter to load. Default to the OpenAI-compatible
+// one so a user-supplied base URL actually takes effect without editing opencode.json.
+const OPENAI_COMPATIBLE_NPM = "@ai-sdk/openai-compatible"
 
 type ProviderOptionBase = {
   title: string
@@ -402,9 +405,48 @@ function ApiMethod(props: ApiMethodProps) {
             ...(props.metadata ? { metadata: props.metadata } : {}),
           },
         })
+
+        // Custom providers have no known base URL, so let the user set it right here
+        // instead of hand-editing opencode.json. Known providers already ship a base
+        // URL, so we skip this step for them. Blank keeps the provider default; a value
+        // is persisted to provider.<id>.options.baseURL in the global config.
+        const baseURL = props.custom
+          ? (
+              await DialogPrompt.show(dialog, "Base URL", {
+                placeholder: "https://api.example.com/v1",
+                description: () => (
+                  <text fg={theme.textMuted}>
+                    Leave blank to use the provider default. Saved to opencode.json as{" "}
+                    {`provider.${props.providerID}.options.baseURL`}
+                  </text>
+                ),
+              })
+            )?.trim()
+          : undefined
+
+        if (baseURL) {
+          await sdk.client.global.config.update({
+            config: {
+              provider: {
+                [props.providerID]: {
+                  npm: OPENAI_COMPATIBLE_NPM,
+                  name: props.providerID,
+                  options: { baseURL },
+                },
+              },
+            },
+          })
+        }
+
         await sdk.client.instance.dispose()
         await sync.bootstrap()
-        if (props.custom && !sync.data.provider_next.all.some((provider) => provider.id === props.providerID)) {
+        // Only fall back to the "edit opencode.json" hint when the custom provider is
+        // still unconfigured. A base URL above writes an npm adapter, so it can be used.
+        if (
+          props.custom &&
+          !baseURL &&
+          !sync.data.provider_next.all.some((provider) => provider.id === props.providerID)
+        ) {
           toast.show({
             variant: "info",
             message: `Saved credential for ${props.providerID}. Configure it in opencode.json to use it.`,
