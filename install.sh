@@ -66,11 +66,15 @@ filename="opencode-$target.$ext"
 
 # --- 3. Resolve the download URL ---------------------------------------------
 if [ -z "$VERSION" ]; then
+  # Download straight from the version-agnostic "latest" asset URL — this needs no
+  # API call, so it works even when api.github.com is rate-limited or blocked.
   url="https://github.com/$REPO/releases/latest/download/$filename"
   info "Resolving latest release of $REPO ..."
-  VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
-    | sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -1 || true)"
-  [ -n "$VERSION" ] || err "no releases found for $REPO. Build from source instead (see INSTALL.md)."
+  # Best-effort version label from the releases/latest redirect target (also API-free).
+  # Never fatal: if it can't be read we still download from the URL above.
+  resolved="$(curl -fsSLo /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" 2>/dev/null || true)"
+  VERSION="$(printf '%s' "$resolved" | sed -n 's#.*/tag/v\{0,1\}\([^/]*\)$#\1#p')"
+  [ -n "$VERSION" ] || VERSION="latest"
 else
   VERSION="${VERSION#v}"
   url="https://github.com/$REPO/releases/download/v$VERSION/$filename"
@@ -86,7 +90,9 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 curl -f# -L -o "$tmp/$filename" "$url" \
-  || err "download failed: $url"
+  || err "download failed: $url
+This usually means there is no release asset for $target yet, or $REPO has no releases.
+Build from source instead (see INSTALL.md)."
 
 if [ "$os" = "linux" ]; then tar -xzf "$tmp/$filename" -C "$tmp"
 else unzip -q "$tmp/$filename" -d "$tmp"; fi
