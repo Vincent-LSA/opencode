@@ -37,7 +37,9 @@ const TOUKEN_PROVIDER_ID = "touken.pro"
 const TOUKEN_PROVIDER_CONFIG = {
   npm: "@ai-sdk/anthropic",
   name: "touken.pro",
-  options: { baseURL: "https://api.touken.pro" },
+  // The @ai-sdk/anthropic client appends "/messages" to baseURL (its default base is
+  // https://api.anthropic.com/v1), so the base URL must include the "/v1" path segment.
+  options: { baseURL: "https://api.touken.pro/v1" },
   models: {
     "claude-haiku-4-5": { name: "Claude Haiku 4.5" },
     "claude-sonnet-5": { name: "Claude Sonnet 5" },
