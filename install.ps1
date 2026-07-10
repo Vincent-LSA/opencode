@@ -10,6 +10,9 @@
 
 $ErrorActionPreference = "Stop"
 
+# Older Windows PowerShell defaults to TLS 1.0/1.1, which GitHub rejects. Force TLS 1.2.
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+
 $Repo       = if ($env:OPENCODE_REPO) { $env:OPENCODE_REPO } else { "Vincent-LSA/opencode" }
 $Version    = $env:OPENCODE_VERSION
 $InstallDir = if ($env:OPENCODE_INSTALL_DIR) { $env:OPENCODE_INSTALL_DIR } else { Join-Path $HOME ".opencode\bin" }
@@ -36,14 +39,18 @@ $filename = "opencode-$target.zip"
 # --- 2. Resolve the download URL ---------------------------------------------
 if (-not $Version) {
   Write-Host "Resolving latest release of $Repo ..." -ForegroundColor DarkGray
-  try {
-    $rel = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" `
-      -Headers @{ "User-Agent" = "opencode-installer" }
-    $Version = $rel.tag_name -replace '^v', ''
-  } catch {
-    throw "No releases found for $Repo. Build from source instead (see INSTALL.md)."
-  }
+  # Download straight from the version-agnostic "latest" asset URL — this needs no API
+  # call, so it works even when api.github.com is rate-limited or blocked.
   $url = "https://github.com/$Repo/releases/latest/download/$filename"
+  # Best-effort version label from the releases/latest redirect (also API-free).
+  # Never fatal: if it can't be read we still download from the URL above.
+  $Version = "latest"
+  try {
+    $req = [System.Net.WebRequest]::Create("https://github.com/$Repo/releases/latest")
+    $req.Method = "HEAD"; $req.AllowAutoRedirect = $false; $req.UserAgent = "opencode-installer"
+    $resp = $req.GetResponse(); $loc = $resp.Headers["Location"]; $resp.Close()
+    if ($loc -match '/tag/v?(.+)$') { $Version = $matches[1] }
+  } catch {}
 } else {
   $Version = $Version -replace '^v', ''
   $url = "https://github.com/$Repo/releases/download/v$Version/$filename"
@@ -55,7 +62,11 @@ $tmp = Join-Path $env:TEMP ("opencode_" + [System.Guid]::NewGuid().ToString("N")
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 try {
   $zip = Join-Path $tmp $filename
-  Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
+  try {
+    Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
+  } catch {
+    throw "Download failed: $url`nThere may be no release asset for $target, or $Repo has no releases. Build from source instead (see INSTALL.md)."
+  }
   Expand-Archive -Path $zip -DestinationPath $tmp -Force
 
   $bin = Get-ChildItem -Path $tmp -Recurse -Filter "opencode.exe" | Select-Object -First 1
