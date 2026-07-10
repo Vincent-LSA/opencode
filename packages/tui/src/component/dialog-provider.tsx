@@ -31,6 +31,20 @@ const CUSTOM_PROVIDER_ID = /^[a-z0-9][a-z0-9-_]*$/
 // one so a user-supplied base URL actually takes effect without editing opencode.json.
 const OPENAI_COMPATIBLE_NPM = "@ai-sdk/openai-compatible"
 
+// Preset provider: touken.pro — an Anthropic-compatible gateway serving Claude models.
+// Selecting it only asks for an API key; the rest of the config below is written on connect.
+const TOUKEN_PROVIDER_ID = "touken.pro"
+const TOUKEN_PROVIDER_CONFIG = {
+  npm: "@ai-sdk/anthropic",
+  name: "touken.pro",
+  options: { baseURL: "https://api.touken.pro" },
+  models: {
+    "claude-haiku-4-5": { name: "Claude Haiku 4.5" },
+    "claude-sonnet-5": { name: "Claude Sonnet 5" },
+    "claude-opus-4-8": { name: "Claude Opus 4.8" },
+  },
+}
+
 type ProviderOptionBase = {
   title: string
   value: string
@@ -117,8 +131,21 @@ export function createDialogProviderOptions() {
   }
 
   const options = createMemo(() => {
-    return pipe(
-      providerOptions(sync.data.provider_next.all),
+    // Only touken.pro and the custom "Other" option are offered. All other preset
+    // providers are intentionally hidden by passing an empty list to providerOptions.
+    const touken = {
+      title: "touken.pro",
+      value: TOUKEN_PROVIDER_ID,
+      description: "Claude (Haiku 4.5 / Sonnet 5 / Opus 4.8)",
+      category: "Popular",
+      async onSelect() {
+        return dialog.replace(() => (
+          <ApiMethod providerID={TOUKEN_PROVIDER_ID} title="touken.pro API key" providerConfig={TOUKEN_PROVIDER_CONFIG} />
+        ))
+      },
+    }
+    const rest = pipe(
+      providerOptions([]),
       map((provider) => {
         if (provider.type === "custom") {
           return {
@@ -224,6 +251,7 @@ export function createDialogProviderOptions() {
         }
       }),
     )
+    return [touken, ...rest]
   })
   return options
 }
@@ -357,6 +385,13 @@ interface ApiMethodProps {
   title: string
   metadata?: Record<string, string>
   custom?: boolean
+  // Preset providers pass a full config entry to persist to the global config on connect.
+  providerConfig?: {
+    npm: string
+    name: string
+    options: { baseURL: string }
+    models: Record<string, { name: string }>
+  }
 }
 function ApiMethod(props: ApiMethodProps) {
   const dialog = useDialog()
@@ -405,6 +440,14 @@ function ApiMethod(props: ApiMethodProps) {
             ...(props.metadata ? { metadata: props.metadata } : {}),
           },
         })
+
+        // Preset providers (e.g. touken.pro) ship a fixed config — npm adapter, base URL,
+        // and models — that we persist on connect so they load without editing opencode.json.
+        if (props.providerConfig) {
+          await sdk.client.global.config.update({
+            config: { provider: { [props.providerID]: props.providerConfig } },
+          })
+        }
 
         // Custom providers have no known base URL, so let the user set it right here
         // instead of hand-editing opencode.json. Known providers already ship a base
