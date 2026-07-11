@@ -7,7 +7,11 @@ import { GlobalBus } from "@/bus/global"
 
 export async function upgrade() {
   const config = await AppRuntime.runPromise(Config.Service.use((cfg) => cfg.getGlobal()))
-  if (config.autoupdate === false || Flag.OPENCODE_DISABLE_AUTOUPDATE) return
+  // This fork is versioned independently (0.1.x) while the built-in updater checks
+  // upstream opencode (1.x) — a match never happens and "upgrading" would replace this
+  // fork with upstream. So auto-update is off unless the user explicitly opts in with
+  // `autoupdate: true` (or "notify") in their config.
+  if (!config.autoupdate || Flag.OPENCODE_DISABLE_AUTOUPDATE) return
   const method = await Installation.method()
   const latest = await Installation.latest(method).catch(() => {})
   if (!latest) return
