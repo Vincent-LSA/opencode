@@ -40,10 +40,24 @@ const TOUKEN_PROVIDER_CONFIG = {
   // The @ai-sdk/anthropic client appends "/messages" to baseURL (its default base is
   // https://api.anthropic.com/v1), so the base URL must include the "/v1" path segment.
   options: { baseURL: "https://api.touken.pro/v1" },
+  // limit/cost are required for the sidebar's context percentage and spend to work;
+  // values mirror the official Anthropic specs from models.dev (cost is USD per 1M tokens).
   models: {
-    "claude-haiku-4-5": { name: "Claude Haiku 4.5" },
-    "claude-sonnet-5": { name: "Claude Sonnet 5" },
-    "claude-opus-4-8": { name: "Claude Opus 4.8" },
+    "claude-haiku-4-5": {
+      name: "Claude Haiku 4.5",
+      limit: { context: 200000, output: 64000 },
+      cost: { input: 1, output: 5, cache_read: 0.1, cache_write: 1.25 },
+    },
+    "claude-sonnet-5": {
+      name: "Claude Sonnet 5",
+      limit: { context: 1000000, output: 128000 },
+      cost: { input: 2, output: 10, cache_read: 0.2, cache_write: 2.5 },
+    },
+    "claude-opus-4-8": {
+      name: "Claude Opus 4.8",
+      limit: { context: 1000000, output: 128000 },
+      cost: { input: 5, output: 25, cache_read: 0.5, cache_write: 6.25 },
+    },
   },
 }
 
@@ -392,7 +406,14 @@ interface ApiMethodProps {
     npm: string
     name: string
     options: { baseURL: string }
-    models: Record<string, { name: string }>
+    models: Record<
+      string,
+      {
+        name: string
+        limit?: { context: number; output: number }
+        cost?: { input: number; output: number; cache_read?: number; cache_write?: number }
+      }
+    >
   }
 }
 function ApiMethod(props: ApiMethodProps) {
